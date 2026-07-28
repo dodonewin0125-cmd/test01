@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>장 데이터 뷰어</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Malgun Gothic', sans-serif; background: #f4f6f9; color: #222; padding: 24px; }
+  h1 { font-size: 22px; margin-bottom: 16px; color: #1a3a5c; }
+  .search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+  #q { flex: 1; padding: 12px 14px; font-size: 15px; border: 1px solid #ccc; border-radius: 8px; }
+  #q:focus { outline: none; border-color: #1a3a5c; }
+  .count { font-size: 14px; color: #555; margin-bottom: 16px; }
+  .count b { color: #1a3a5c; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: #fff; border-radius: 10px; padding: 18px 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); border-left: 4px solid #1a3a5c; }
+  .card h2 { font-size: 17px; color: #1a3a5c; margin-bottom: 10px; }
+  .card h2 .chap { display:inline-block; background:#1a3a5c; color:#fff; font-size:12px; border-radius:4px; padding:2px 8px; margin-right:8px; }
+  .card p { font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+  .card p b { color:#c0392b; }
+  mark { background: #ffe066; padding: 0 1px; }
+  .empty { grid-column: 1/-1; text-align:center; color:#888; padding:40px; }
+</style>
+</head>
+<body>
+  <h1>2026 상반기 안전점검 보고서</h1>
+  <div class="search-bar">
+    <input id="q" type="text" placeholder="제목 또는 본문 키워드 검색...">
+  </div>
+  <div class="count" id="count"></div>
+  <div class="grid" id="grid"></div>
+
+<script>
+const DATA = [
+  {
+    "장": "1",
+    "제목": "개요",
+    "본문": "본 보고서는 행정안전부 안전정책총괄과가 2026년 상반기 실시한 종합 안전점검 결과를 정리한 자료다.\n\n총 점검 건수는 **450건**이며, 지적사항 **120건** 중 시정 완료율은 **85%**이다. 예산 집행률은 **92%**, 총괄책임자는 **권혁수** 안전정책총괄과장이다."
+  },
+  {
+    "장": "2",
+    "제목": "분야별 결과",
+    "본문": "분야별 점검은 시설안전·교통안전·재난안전·산업안전 4개 분야로 진행됐다. 분야별 총합은 **450건**과 일치한다.\n\n지적사항 **115건** 중 80% 이상이 1분기 내 시정되었으며, 누적 시정 완료율은 **85%**으로 집계됐다. <!-- 모순: 지적사항 오답값 -->"
+  },
+  {
+    "장": "3",
+    "제목": "예산 운용",
+    "본문": "상반기 예산 집행률 **90%**은 전년 동기 대비 5%p 상승한 수치다. <!-- 모순: 예산집행률 오답값 -->\n\n총괄 운영은 **권혁수** 과장이 직접 주재했고, 분기별 점검회의 5회를 개최했다."
+  },
+  {
+    "장": "4",
+    "제목": "향후 계획",
+    "본문": "하반기에는 추가 점검 **440건**을 목표로 추진한다. <!-- 모순: 총점검건수 오답값 -->\n\n상반기 시정 완료율 **82%** 수준에 머문 일부 지자체는 추가 컨설팅 대상으로 지정한다. <!-- 모순: 시정완료율 오답값 -->"
+  },
+  {
+    "장": "5",
+    "제목": "결론",
+    "본문": "행정안전부 안전정책총괄과는 2026년 상반기 동안 **450건**의 안전점검을 차질 없이 완료했다. 총괄 책임은 **권혁주** 과장이 맡았으며, 향후에도 분기별 점검 체계를 강화한다. <!-- 모순: 총괄책임자 오답값 -->"
+  }
+];
+
+const gridEl = document.getElementById('grid');
+const countEl = document.getElementById('count');
+const qEl = document.getElementById('q');
+
+function mdBold(t){ return t.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'); }
+function clean(t){ return t.replace(/<!--.*?-->/g,'').trim(); }
+function esc(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function hl(t,kw){ if(!kw) return t; const re=new RegExp('('+kw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi'); return t.replace(re,'<mark>$1</mark>'); }
+
+function render(kw){
+  kw = kw.trim();
+  const list = DATA.filter(d=>{
+    if(!kw) return true;
+    const k = kw.toLowerCase();
+    return d.제목.toLowerCase().includes(k) || d.본문.toLowerCase().includes(k);
+  });
+  countEl.innerHTML = kw
+    ? `"${esc(kw)}" 검색 결과 <b>${list.length}</b>건 (전체 ${DATA.length}건)`
+    : `전체 <b>${DATA.length}</b>건`;
+  if(!list.length){ gridEl.innerHTML = '<div class="empty">검색 결과가 없습니다.</div>'; return; }
+  gridEl.innerHTML = list.map(d=>{
+    let body = esc(clean(d.본문));
+    body = hl(body, kw);
+    body = mdBold(body);
+    let title = hl(esc(d.제목), kw);
+    return `<div class="card"><h2><span class="chap">${d.장}장</span>${title}</h2><p>${body}</p></div>`;
+  }).join('');
+}
+
+qEl.addEventListener('input', e=>render(e.target.value));
+render('');
+</script>
+</body>
+</html>
